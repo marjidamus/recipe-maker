@@ -1,0 +1,87 @@
+// Prisma schema — see docs/SPEC.md §3
+// No User table: Clerk owns profiles; we store only userId (a Clerk string).
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Unit {
+  G
+  KG
+  ML
+  L
+  TSP
+  TBSP
+  CUP
+  PCS
+  TO_TASTE
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum Source {
+  MANUAL
+  AI
+}
+
+enum Category {
+  BREAKFAST
+  MAIN
+  SALAD
+  SOUP
+  DESSERT
+  DRINK
+  APPETIZER
+  SIDE
+}
+
+model Recipe {
+  id          String             @id @default(cuid())
+  userId      String // Clerk user id
+  title       String
+  description String?
+  photoUrl    String? // Cloudinary URL
+  servings    Int                @default(2)
+  prepMinutes Int
+  difficulty  Difficulty         @default(EASY)
+  category    Category           @default(MAIN) // meal type — primary browse axis
+  tags        String[] // text array -> easy filtering
+  source      Source             @default(MANUAL)
+  steps       String[] // ordered steps
+  ingredients RecipeIngredient[]
+  createdAt   DateTime           @default(now())
+
+  @@index([userId])
+  @@index([category])
+  @@index([tags], type: Gin) // GIN index for tag filtering
+}
+
+model RecipeIngredient {
+  id       String @id @default(cuid())
+  recipeId String
+  name     String // free text — no normalization for the MVP
+  quantity Float
+  unit     Unit   @default(G)
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId])
+}
+
+model PantryItem {
+  id       String  @id @default(cuid())
+  userId   String
+  name     String
+  quantity Float?
+  unit     Unit?
+
+  @@index([userId])
+}
